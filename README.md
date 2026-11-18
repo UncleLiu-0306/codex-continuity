@@ -1,4 +1,4 @@
-# Codex Productivity
+# Codex Continuity
 
 当前只提供 `codex-continuity` 0.1.0：任务理解落盘、压缩恢复、主子隔离、loop 交接后自动压缩和心跳协调，以及可独立关闭的计划双核对。
 
@@ -9,7 +9,7 @@
 需要 Python 3.9+；既有依赖为自动压缩 worker 使用的 `websocket-client` 和心跳传输使用的 `websockets` 15.x。首版在 macOS、Codex CLI 0.169.0-alpha.11.1 测试；桌面自动压缩还依赖原生控制 socket、桌面 IPC 和现有日志布局，不承诺其他宿主兼容。
 
 ```bash
-codex plugin marketplace add /absolute/path/to/codex-productivity --json
+codex plugin marketplace add /absolute/path/to/codex-continuity --json
 codex plugin add codex-continuity@codex-productivity --json
 ```
 
