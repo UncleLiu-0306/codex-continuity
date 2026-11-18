@@ -1,55 +1,101 @@
 # Codex Continuity
 
-当前只提供 `codex-continuity` 0.1.0：任务理解落盘、压缩恢复、主子隔离、loop 交接后自动压缩和心跳协调，以及可独立关闭的计划双核对。
+让 Codex 长任务接得上、需求不漏项、完成有依据。
 
-旧五个运行文件、两个恢复兼容入口和四个测试按原字节保存，哈希见插件 `baseline-sha256.json`。开关与安装适配在外层。计划模块的私有状态不参与旧恢复算法；源仓库是唯一维护源，安装缓存不能手工改。
+Codex Continuity 是一个 Codex 插件：把任务理解和进度保存在本地，在上下文压缩、恢复聊天后接续工作；通过「实现核对 → 测试与验收 → 结果核对」，帮助识别写完代码后仍未解决的问题。适合长时间开发、跨轮调试，也支持没有 Git 项目的独立任务。
 
-## 安装与维护
+## 能带来什么
 
-需要 Python 3.9+；既有依赖为自动压缩 worker 使用的 `websocket-client` 和心跳传输使用的 `websockets` 15.x。首版在 macOS、Codex CLI 0.169.0-alpha.11.1 测试；桌面自动压缩还依赖原生控制 socket、桌面 IPC 和现有日志布局，不承诺其他宿主兼容。
+| 价值 | 具体作用 |
+| --- | --- |
+| 少重复解释 | checkpoint 保存目标、已确认结论、排除方案、验证结果和下一步，恢复时有据可查 |
+| 少丢失判断 | 除了进度，还保留关键原因和证据位置，减少压缩后重复排查、推翻已有结论 |
+| 少遗漏需求 | 稳定需求编号贯穿计划、实现核对和结果核对，缺实现、缺验收、证据过期都有检查入口 |
+| 少跨会话串线 | 区分主会话、子会话与任务归属，保留在途工作身份，帮助接回原任务 |
+| 循环任务更连贯 | 对接已有 loop 交接信号，提交自动压缩并协调心跳；普通任务可只用计划或恢复能力 |
+| 日用与开发可分离 | 源码、安装副本、私人运行数据分开维护；支持独立开关、旧入口兼容与迁移回退 |
+
+这些机制为 Codex 提供恢复线索和核对依据。最终是否完成，仍需要根据实际代码、测试和业务结果判断。
+
+## 适用场景
+
+- **长程开发与调试**：上下文压缩或恢复聊天后，接续原目标、已有发现和下一步。
+- **多需求交付**：逐项核对功能、入口、调用方与验收结果，避免把局部完成当作整体完成。
+- **已有子任务或循环工作流**：保留会话归属和交接状态，协调压缩与心跳。插件本身不创建或调度 agent。
+- **无项目的一次性工作**：把计划放在私有任务目录，独立使用计划工具。
+
+## 安装
+
+当前版本：**0.1.0**。需要 Python 3.9+ 和支持插件 Hook 的 Codex。桌面自动压缩使用 `websocket-client`，心跳传输工具使用 `websockets` 15.x；仅使用计划工具时只需 Python 标准库。
+
+已验证的宿主范围为 macOS、Codex CLI `0.169.0-alpha.11.1`。桌面自动压缩还依赖 Codex 的控制 socket、桌面 IPC 和日志布局，其他版本或系统需要单独验证。
+
+在 Codex 使用的 Python 环境中准备所需依赖，再从本地源码注册并安装：
 
 ```bash
 codex plugin marketplace add /absolute/path/to/codex-continuity --json
 codex plugin add codex-continuity@codex-productivity --json
 ```
 
-本包以 `.codex-plugin/plugin.json` 为唯一清单，兼容当前 CLI 的多组 Hook 加载；新版根清单在本机实测未加载第二组 Hook，故首版不使用。本地安装进入 `CODEX_HOME/plugins/cache/codex-productivity/codex-continuity/0.1.0/`。在原生 `/hooks` 或桌面 Settings > Hooks 审阅当前脚本；安装不代表已信任或当前会话已加载。脚本更新后重新审阅并按宿主要求刷新/重启，不复制信任配置。
+`codex-productivity` 是清单中的 marketplace 标识，项目与插件名称为 `codex-continuity`。安装后在原生 `/hooks` 或桌面 Settings > Hooks 审阅脚本，并按宿主要求刷新或重启；安装成功不代表当前聊天已加载 Hook。
 
-日用应从已验收的固定候选安装。开发在独立 TEST worktree；改源码→两轮核对与必要验收→本地提交→用原生命令重新安装→核对缓存哈希和加载来源。`plugin add` 不保证覆盖已安装的 local 副本，更新时先在 TEST 演练 remove/add；remove 前确认没有在途 worker 使用该缓存。不要让日用直接执行不断变动的工作分支。
+从旧全局 Hook 迁移、更新或回退，请按[维护与兼容说明](docs/maintenance.md)操作。
 
-## 从旧全局 Hook 接回
+## 开始使用
 
-先安装、审阅并验证新候选。保留原数据根，准备唯一备份目录：
+**任务接续**：Hook 会向 Codex 注入 checkpoint 保存约定和恢复上下文。Codex 按约定记录目标、结论、当前步骤和唯一下一步；压缩或恢复后读回这些线索，核实当前状态再继续。历史记录不构成新的授权，结果未知的外部操作需要先核实再决定是否重试。
 
-```bash
-python3 tools/migrate.py hash --installed /abs/installed/plugin
-python3 tools/migrate.py apply --installed /abs/installed/plugin \
-  --expected-hash HASH --backup /abs/private/backup
+**计划核对**：长程开发先保存一份带稳定需求编号的计划。已有项目计划直接复用，无项目任务可放在私有目录。例如：
+
+```markdown
+| 编号 | 预期结果 |
+| --- | --- |
+| R01 | 用户从实际入口完成目标操作，结果可以读回确认 |
+| R02 | 失败时有明确提示，已有数据保持完整 |
 ```
 
-工具仅移除准确匹配旧三个入口的 Hook 注册，保留其他 Hook；旧五个运行文件及两个恢复兼容入口变为指向安装副本的兼容符号链接，原调用方无需批量修改。私有备份含旧脚本、注册与回执，不含公开包。切换前先检查没有相关在途 worker，切换后用原生 `hooks/list` 检查来源、状态与同功能唯一注册；不能仅凭磁盘文件判定当前宿主已加载。
-
-回退顺序：先从原生插件配置禁用/移除插件，确认宿主不再加载其 Hook，再执行：
+用安装副本的实际路径登记计划：
 
 ```bash
-python3 tools/migrate.py rollback --backup /abs/private/backup
+PLUGIN=/absolute/path/to/installed/codex-continuity
+python3 "$PLUGIN/scripts/plan.py" init \
+  --task example-task --plan /absolute/path/to/plan.md --session SESSION_ID
 ```
 
-工具拒绝覆盖切换后变动的注册或兼容入口；发生漂移时先人工对账。卸载插件不等于恢复旧注册。回退或卸载均保留 `~/.codex/recovery`、`compact-after-loop`、新计划状态及第三方 Hook。原 worker 身份和 unknown 状态不可擅自重发。
+之后逐项绑定相关文件和运行环境，登记实现、测试、适用的真实验收及结果证据，再执行阶段检查：
 
-## 两个独立模块
+```bash
+python3 "$PLUGIN/scripts/plan.py" check --task example-task --stage implementation
+python3 "$PLUGIN/scripts/plan.py" check --task example-task --stage complete
+```
 
-- `CODEX_CONTINUITY_LEGACY_ENABLED=0`：关闭插件旧能力 Hook，不影响计划命令。
-- `CODEX_PLAN_ENABLED=0` 或 `~/.codex/continuity-plans/config.json` 的 `enabled:false`：关闭计划提醒，不改变旧能力。计划数据根可用 `CODEX_PLAN_ROOT` 指定。
-- 完整用法见插件 `skills/codex-implementing-plan/SKILL.md`。计划正文留在原项目；无项目也可保存在私有任务目录。已有 checkpoint 只存计划引用和接续信息。
+尚未登记的检查项会报告缺口。完整的 `scope`、`record`、`revise` 和子会话绑定用法见[计划核对 Skill](plugins/codex-continuity/skills/codex-implementing-plan/SKILL.md)。计划工具可以独立使用，不要求启动循环工作流。
 
-旧默认路径和数据格式不改。仅 `CODEX_HOME` 不足以隔离 TEST：旧脚本还有 `Path.home()` 下的 recovery、桌面 socket、IPC 与日志；测试必须逐个隔离，真实桌面验收只操作专用可丢弃线程。
+## 公开源码与私人数据
 
-## 已有兼容入口的限制
+开源仓库保存插件代码、清单、通用文档和测试；聊天、checkpoint、任务证据、机器配置和迁移备份留在本地私有目录。
 
-`hooks/codex-heartbeat` 原样保留，是历史 stdio 适配器；默认不设置 `CODEX_CLI_PATH`、不注册 LaunchAgent，也不启用它。它内置的旧 `/Applications/ChatGPT.app/Contents/Resources/codex` 路径在当前机器已不存在，因此不可直接启用；将来需要启用时，应另做明确的路径适配与真实验收，不作为本次迁移的算法修复。`heartbeat_transport.py` 的标准输入归一化与 Unix socket 双向桥接仍可独立使用。
+| 内容 | 默认位置 |
+| --- | --- |
+| 插件安装副本 | `~/.codex/plugins/cache/codex-productivity/codex-continuity/0.1.0/` |
+| 恢复状态 | `~/.codex/recovery/` |
+| 自动压缩状态 | `~/.codex/compact-after-loop/` |
+| 计划登记与证据索引 | `~/.codex/continuity-plans/` |
+| 计划正文 | 原项目计划，或自行选择的私有任务目录 |
 
-## 验证与范围
+清理公开文档不需要删除这些运行数据。恢复模块会过滤部分常见凭据字段，但这不等于运行记录可以公开；分享前仍需检查内容。Git 忽略规则只防止常见文件误提交，直接打包整个本地目录时也要核对范围。
+
+## 开关与边界
+
+- `CODEX_CONTINUITY_LEGACY_ENABLED=0`：关闭恢复与 loop 相关 Hook，计划模块保持独立。
+- `CODEX_PLAN_ENABLED=0`，或 `~/.codex/continuity-plans/config.json` 中设置 `{"enabled": false}`：关闭计划提醒；直接计划命令仍可使用。`CODEX_PLAN_ROOT` 可指定计划状态目录。
+- 计划检查器校验记录、哈希、修订和阶段，无法自动证明业务结论正确。提醒不会无限阻止任务合法结束。
+
+桌面自动压缩和历史心跳适配器的适用条件见[维护说明](docs/maintenance.md#兼容边界)。
+
+## 参与开发
+
+在独立 TEST worktree 修改源码，核对实现、运行相关测试与实际入口，再从已验收候选更新安装副本。日用 Codex 执行安装副本，避免直接执行变化中的开发分支。插件运行文件保留迁移字节基线，修改前先核对受影响的调用方和兼容入口。
 
 ```bash
 python3 -B -m unittest discover -s plugins/codex-continuity/hooks -p 'test_*.py' -v
@@ -57,6 +103,8 @@ python3 -B plugins/codex-continuity/hooks/test_heartbeat_transport.py
 python3 -B -m unittest discover -s tests -v
 ```
 
-计划检查器校验阶段、候选、逐项证据哈希和修订历史；无法自动判断业务语义、伪造的授权或模型自报是否真实，最终裁定仍由 owner 根据实际结果完成。Hook 只提醒，不无限阻止合法结束。
+目录职责、TEST 隔离要求和更新步骤见[维护说明](docs/maintenance.md)，模块设计与验收清单见[实施计划](docs/implementation-plan.md)。
 
-公开前另行确认 LICENSE、作者和仓库地址；本次不 push、不发版。私人日志、凭据、聊天和任务验收证据不得加入公开文件。
+## 许可证
+
+仓库尚未提供 LICENSE，开源许可证待确定。

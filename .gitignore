@@ -2,3 +2,13 @@ __pycache__/
 *.pyc
 .DS_Store
 .private/
+
+# 本地指令、环境与运行残留；不影响 Codex 从磁盘读取。
+/Documents/
+.env
+.env.*
+!.env.example
+.venv/
+/docs/.pending-task.json
+/docs/.agent-done.json
+/docs/.loop-state.json
