@@ -1,0 +1,31 @@
+#!/usr/bin/python3
+"""Owned stdio input adapter; original Codex binary remains untouched."""
+import os
+import signal
+import subprocess
+import sys
+import threading
+from heartbeat_transport import normalize
+
+original = "/Applications/ChatGPT.app/Contents/Resources/codex"
+args = sys.argv[1:]
+if "app-server" not in args or "--listen" in args or any(x in args for x in ["generate-json-schema", "generate-ts", "--help"]):
+    os.execv(original, [original] + args)
+process = subprocess.Popen([original] + args, stdin=subprocess.PIPE)
+def forward():
+    try:
+        for line in sys.stdin.buffer:
+            raw = line.decode("utf-8")
+            process.stdin.write((normalize(raw).rstrip("\n") + "\n").encode("utf-8"))
+            process.stdin.flush()
+    except (BrokenPipeError, OSError):
+        pass
+    finally:
+        try:
+            process.stdin.close()
+        except OSError:
+            pass
+threading.Thread(target=forward, daemon=True).start()
+for sig in (signal.SIGTERM, signal.SIGINT):
+    signal.signal(sig, lambda number, frame: process.send_signal(number) if process.poll() is None else None)
+sys.exit(process.wait())

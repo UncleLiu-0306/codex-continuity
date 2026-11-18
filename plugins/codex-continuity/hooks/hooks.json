@@ -1,0 +1,138 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compact_loop_turn.py register",
+            "timeout": 10,
+            "statusMessage": "Recording loop-state baseline"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compaction_recovery.py prompt",
+            "additionalContextLimit": 1800,
+            "timeout": 10,
+            "statusMessage": "Loading thread checkpoint contract"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "auto|manual",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compaction_recovery.py pre",
+            "timeout": 10,
+            "statusMessage": "Saving recoverable task state"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compaction_recovery.py session",
+            "additionalContextLimit": 12000,
+            "timeout": 10,
+            "statusMessage": "Loading task recovery state"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compaction_recovery.py subagent",
+            "timeout": 10,
+            "statusMessage": "Bootstrapping child recovery identity"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compaction_recovery.py tool",
+            "timeout": 10,
+            "statusMessage": "Recording recent tool call"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compact_loop_turn.py tool-exclusion",
+            "timeout": 10,
+            "statusMessage": "Recording loop compaction exclusion"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compaction_recovery.py guard",
+            "additionalContextLimit": 12000,
+            "timeout": 10,
+            "statusMessage": "Restoring child state before tool execution"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compaction_recovery.py stop",
+            "timeout": 10,
+            "statusMessage": "Recording latest assistant reply"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compact_loop_turn.py stop",
+            "timeout": 10,
+            "statusMessage": "Submitting loop compaction"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compaction_recovery.py stop",
+            "timeout": 10,
+            "statusMessage": "Recording latest child assistant reply"
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "matcher": "auto|manual",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/entry.py\" compaction_recovery.py post",
+            "timeout": 10,
+            "statusMessage": "Recording compaction event"
+          }
+        ]
+      }
+    ]
+  }
+}

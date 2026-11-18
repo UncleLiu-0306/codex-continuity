@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/scripts/plan.py\" hook",
+            "timeout": 10,
+            "additionalContextLimit": 2200,
+            "statusMessage": "Loading plan reconciliation"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/scripts/plan.py\" hook",
+            "timeout": 10,
+            "additionalContextLimit": 2200,
+            "statusMessage": "Loading plan reconciliation"
+          }
+        ]
+      }
+    ]
+  }
+}

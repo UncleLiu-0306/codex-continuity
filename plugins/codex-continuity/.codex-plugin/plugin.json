@@ -1,0 +1,10 @@
+{
+  "name": "codex-continuity",
+  "version": "0.1.0",
+  "description": "任务连续性、压缩恢复与解耦的本地计划双轮核对",
+  "hooks": [
+    "./hooks/hooks.json",
+    "./hooks/plan.json"
+  ],
+  "skills": "./skills"
+}

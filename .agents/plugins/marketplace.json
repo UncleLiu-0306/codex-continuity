@@ -1,0 +1,17 @@
+{
+  "name": "codex-productivity",
+  "plugins": [
+    {
+      "name": "codex-continuity",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex-continuity"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
